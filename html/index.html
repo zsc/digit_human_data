@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>面向数字人模型标注数据采集（SFT / DPO）的实战教程</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <ul class="nav-list"><li class="active"><a href="index.html">面向数字人模型标注数据采集（SFT / DPO）的实战教程</a></li><li class=""><a href="chapter1.html">第 1 章：数字人数据项目总览与合规基础</a></li><li class=""><a href="chapter2.html">第 2 章：语音采集与录制准备：录音棚、调音师、声优与设备选型</a></li><li class=""><a href="chapter3.html">第 3 章：视频与动捕采集：模特、场地与面部表情捕捉</a></li><li class=""><a href="chapter4.html">第 4 章：标注、清洗与质检——从原始素材到可训练数据</a></li><li class=""><a href="chapter5.html">第 5 章：业界实践拆解——以米哈游等成熟体系为例</a></li><li class=""><a href="chapter6.html">第 6 章：竞品 App 与互动大屏的数据采集与对比测试</a></li><li class=""><a href="chapter7.html">第 7 章：利用 gpt-realtime、Gemini 等 API 搭建采集与标注工具链</a></li><li class=""><a href="chapter8.html">第 8 章：项目管理、成本估算与落地建议</a></li><li class=""><a href="CLAUDE.html">Untitled</a></li></ul>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="sft-dpo">面向数字人模型标注数据采集（SFT / DPO）的实战教程</h1>
+<blockquote>
+<p>文件结构：  </p>
+<ul>
+<li><code>index.md</code>（本文件）  </li>
+<li><code>chapter1.md</code> … 项目总览与合规  </li>
+<li><code>chapter2.md</code> … 语音采集与录制  </li>
+<li><code>chapter3.md</code> … 视频与动捕采集  </li>
+<li><code>chapter4.md</code> … 标注 / 清洗 / 质检  </li>
+<li><code>chapter5.md</code> … 业界实践与米哈游案例  </li>
+<li><code>chapter6.md</code> … 竞品互动数据采集与对比测试  </li>
+<li><code>chapter7.md</code> … 利用 gpt-realtime / Gemini 等 API  </li>
+<li><code>chapter8.md</code> … 项目管理与落地</li>
+</ul>
+</blockquote>
+<hr />
+<h2 id="0">0. 本教程面向谁？</h2>
+<p>本教程面向希望打造<strong>高质量数字人（虚拟主播 / 虚拟客服 / 游戏角色）语言与行为模型</strong>的团队，尤其是：</p>
+<ul>
+<li>大模型落地团队：需要构建 SFT / DPO 训练用对话与行为数据；</li>
+<li>内容制作 / 交互产品团队：希望搭建“拟人化交互体验”的底层数据资产；</li>
+<li>高校或工作室：想以<strong>中国高校学生、自由职业声优、模特</strong>等为主要采集人，完成一套可复制的管线。</li>
+</ul>
+<p>你不需要是深度算法工程师，但需要对以下概念有基本认知：</p>
+<ul>
+<li>有监督微调（SFT）、偏好对齐（DPO / RLHF）；</li>
+<li>多模态模型（语音、视频、动捕）基础；</li>
+<li>数据隐私与合规的基本意识。</li>
+</ul>
+<hr />
+<h2 id="1">1. 教程目标与整体结构</h2>
+<p>本教程将手把手带你从<strong>项目立项 → 语音 / 视频 / 动捕采集 → 标注 / 清洗 / 质检 → 竞品数据收集 → API 工具链 → 项目管理落地</strong>，搭建一套可在中小团队落地的数字人数据体系。</p>
+<h3 id="_1">教程章节概览</h3>
+<ol>
+<li><a href="chapter1.html">数字人数据项目总览与合规基础</a>  </li>
+<li><a href="chapter2.html">语音采集与录制准备：录音棚、调音师、声优与设备选型</a>  </li>
+<li><a href="chapter3.html">视频与动捕采集：模特、场地与面部表情捕捉</a>  </li>
+<li><a href="chapter4.html">标注、清洗与质检：从原始素材到可训练数据</a>  </li>
+<li><a href="chapter5.html">业界实践拆解：以米哈游等公司为例</a>  </li>
+<li><a href="chapter6.html">竞品 App 与互动大屏的数据采与对比测试</a>  </li>
+<li><a href="chapter7.html">利用 gpt-realtime、Gemini 等 API 搭建采集与标注工具链</a>  </li>
+<li><a href="chapter8.html">项目管理、成本估算与落地建议</a></li>
+</ol>
+<p>下面对每一章的内容做一个简要说明，方便你从全局理解课程。</p>
+<hr />
+<h2 id="2">2. 各章节内容简介</h2>
+<h3 id="1_1"><a href="chapter1.html">第 1 章：数字人数据项目总览与合规基础</a></h3>
+<ul>
+<li>数字人模型的典型场景：客服、陪伴、游戏角色、虚拟主播等；</li>
+<li>SFT / DPO 在数字人中的作用：  </li>
+<li>SFT：教会模型“如何说话”、“如何表演”；  </li>
+<li>DPO：让模型更贴近“人类偏好”和角色人设；</li>
+<li>多模态数据结构：文本、语音、视频、动捕、表情参数等；</li>
+<li>采集合规原则：  </li>
+<li>授权 / 同意书模板要点（声优、模特、高校学生）  </li>
+<li>隐私、肖像权、声音权及后续商用问题  </li>
+<li>数据脱敏与匿名化策略；</li>
+<li>项目整体数据量规划与质量目标：  </li>
+<li>最小可用数据规模 vs. 长期可迭代数据规模  </li>
+<li>如何在预算和质量之间平衡。</li>
+</ul>
+<hr />
+<h3 id="2_1"><a href="chapter2.html">第 2 章：语音采集与录制准备</a></h3>
+<p>重点围绕“<strong>如何搭建高质量语音数据流水线</strong>”，包括：</p>
+<ul>
+<li>如何联系录音棚：  </li>
+<li>在一线 / 二线城市寻找合适录音棚的渠道与沟通要点；  </li>
+<li>合同条款中的注意事项（时长计费、版权、加班、重录等）。</li>
+<li>如何找调音师：  </li>
+<li>调音师的角色：现场监控 / 后期处理 / 噪声控制；  </li>
+<li>简历筛选与小样测试方法；  </li>
+<li>与调音师约定的技术标准（采样率、比特率、文件组织）。</li>
+<li>如何找声优（重点：面向中国高校学生群体）：  </li>
+<li>在高校招募声优的渠道（社团、配音圈、论坛等）；  </li>
+<li>招募文案要包含的元素：报酬、使用范围、工作量、排期；  </li>
+<li>声线多样性规划：年龄感、性格、方言 / 普通话等；</li>
+<li>录制设备指标与选型标准：  </li>
+<li>外接声卡：  <ul>
+<li>采样率 / bit 深度的建议指标；  </li>
+<li>入门 / 中端 / 高端品牌与大概价位段的选择思路；  </li>
+</ul>
+</li>
+<li>麦克风种类：电容麦 / 动圈麦的选择逻辑；  </li>
+<li>监控耳机、监听音箱的必要性与选型；  </li>
+<li>录制环境噪声指标、临时简易声学处理方案；</li>
+<li>录制脚本与话术设计：  </li>
+<li>面向 SFT 的多场景多情绪脚本；  </li>
+<li>面向 DPO 的偏好对比式脚本（例如“自然 / 不自然”版本）。</li>
+</ul>
+<hr />
+<h3 id="3"><a href="chapter3.html">第 3 章：视频与动捕采集</a></h3>
+<p>围绕数字人的“<strong>可视形象与动作表现</strong>”：</p>
+<ul>
+<li>视频采集基础：  </li>
+<li>摄像机 / 手机拍摄的设备参数建议（分辨率、帧率、编码）；  </li>
+<li>灯光布置、绿幕 / 实景的取舍；  </li>
+<li>服装、妆容、道具对数据多样性的影响。</li>
+<li>动捕系统（包括身体与面部）：  </li>
+<li>光学动捕、惯导动捕（IMU）、摄像头动捕等技术路线对比；  </li>
+<li>面部表情捕捉：  <ul>
+<li>iPhone / 摄像头方案 vs. 专业头戴设备方案；  </li>
+<li>面部表情数（blendshape / FACS）采集注意事项；</li>
+</ul>
+</li>
+<li>如何找模特：  </li>
+<li>面向高校学生 / 模特经纪公司 / 自由职业者的招募路径；  </li>
+<li>模特选型：表情控制力、肢体协调度、多角色扮演能力；</li>
+<li>试拍流程与考核维度；</li>
+<li>视频与动捕数据对齐：  </li>
+<li>时间同步（时间戳 / clapper board 等）；  </li>
+<li>文件命名规范，便于后续标注与训练。</li>
+</ul>
+<hr />
+<h3 id="4"><a href="chapter4.html">第 4 章：标注、清洗与质检</a></h3>
+<p>把原始素材变成“<strong>可直接用于训练的高质量样本</strong>”：</p>
+<ul>
+<li>语音与文本标注：  </li>
+<li>自动转写 + 人工校正流程；  </li>
+<li>说话人分离、多说话人场景处理；</li>
+<li>视频与动捕标注：  </li>
+<li>表情、动作、情绪标签体系设计；  </li>
+<li>时序片段切分与关键帧标注；</li>
+<li>SFT 数据格式设计：  </li>
+<li>对话类：system / user / assistant 三段式；  </li>
+<li>多模态：对齐策略与文件引用路径设计。</li>
+<li>DPO 偏好数据构造：  </li>
+<li>采集多版本回答并进行偏好投票；  </li>
+<li>如何组织“好 / 坏 / 中性”样例；</li>
+<li>数据清洗：  </li>
+<li>噪声检测、静音帧裁剪、口误剔除；  </li>
+<li>不合规内容、敏感信息过滤；</li>
+<li>质检体系：  </li>
+<li>多级质检流程（标注员 → 组长 → 质检专员）；  </li>
+<li>随机抽检、双人标注一致性评估；  </li>
+<li>质检指标看板设计（错误率、返工率等）。</li>
+</ul>
+<hr />
+<h3 id="5"><a href="chapter5.html">第 5 章：业界实践拆解——以米哈游等公司为例</a></h3>
+<p>从<strong>成熟内容工业体系</strong>中抽取可借鉴的经验（以开源公开信息和业内共识为基础）：</p>
+<ul>
+<li>游戏厂商（如米哈游）在角色语音与动作上的制作流程拆解；</li>
+<li>大体量项目中的<strong>脚本编排、声优管理、录音与动捕排期</strong>；</li>
+<li>如何将传统内容生产流程向“可模型训练的数据资产”转化；</li>
+<li>中小团队可复用的流程模板与精简版管线建议。</li>
+</ul>
+<hr />
+<h3 id="6-app"><a href="chapter6.html">第 6 章：竞品 App 与互动大屏数据采集与对比测试</a></h3>
+<p>围绕“<strong>学习竞品交体验</strong>”展开：</p>
+<ul>
+<li>如何系统性收集竞品 App 的互动表现：  </li>
+<li>在手机上录屏 + 录音（系统录屏、第三方工具）；  </li>
+<li>分辨率、帧率、码率选择，避免过度压缩；</li>
+<li>如何进行对比测试：  </li>
+<li>设定统一测试脚本（同一套问题 / 指令）；  </li>
+<li>指标维度：响应时间、语音自然度、表情同步度、内容质量；</li>
+<li>互动大屏幕的数据采集：  </li>
+<li>使用相机 / 采集卡进行屏幕录制；  </li>
+<li>同步录下用户操作与系统反馈；  </li>
+<li>对现场噪声、反光、遮挡等问题的处理办法；</li>
+<li>将竞品数据整理成可分析的报告与结构化标签（角色定位、语言风格、动作丰富度等）。</li>
+</ul>
+<hr />
+<h3 id="7-gpt-realtimegemini-api"><a href="chapter7.html">第 7 章：利用 gpt-realtime、Gemini 等 API 提升效率</a></h3>
+<p>利用现有大模型工具链，<strong>辅助采集、标注与质检</strong>：</p>
+<ul>
+<li>gpt-realtime、Gemini 等 API 的基本使用场景：  </li>
+<li>语音转写、初稿标注、质检提示；  </li>
+<li>自动生成对话脚本、情绪脚本；</li>
+<li>如何搭建半自动标注工具：  </li>
+<li>模型给出初稿 → 人工微调 → 模型辅助质检；  </li>
+<li>多轮对话结构自动补全与格式化；</li>
+<li>利用模型对语音 / 文本样本进行“偏好打分”，辅助 DPO 数据构建；</li>
+<li>合理控制“模型偏差”：  </li>
+<li>人工 spot-check；  </li>
+<li>在关键环节坚持人工审核。</li>
+</ul>
+<hr />
+<h3 id="8"><a href="chapter8.html">第 8 章：项目管理、成本估算与落地建议</a></h3>
+<p>帮助你把整个项目真正<strong>跑起来</strong>：</p>
+<ul>
+<li>项目拆解：里程碑、任务分工与角色定义（PM、数据工程、标注、质检、技术）；</li>
+<li>人员与角色：如何组织高校学生、兼职声优 / 模特、自由职业标注员；</li>
+<li>成本估算：  </li>
+<li>录音棚 / 设备 / 人工 / API 调用；  </li>
+<li>如何做“样本单价”测算；</li>
+<li>风险管理：  </li>
+<li>法务与合规风险；  </li>
+<li>数据丢失、泄露与备份策略；</li>
+<li>从小规模试点到持续数据生产线的演进路径。</li>
+</ul>
+<hr />
+<h2 id="3_1">3. 如何使用本教程？</h2>
+<ul>
+<li><strong>如果你刚刚起步</strong>：建议从第 1 章到第 8 章顺序阅读，一边读一边搭建最小可行方案（MVP）。</li>
+<li><strong>如果你已有语音采集经验</strong>：可以重点阅读第 3、4、6、7 章，将体系扩展到视频 / 动捕与自动化工具链。</li>
+<li><strong>如果你是 PM / 负责人</strong>：优先看第 1、5、8 章，形成整体视角，再将具体章节分派给对应岗位。</li>
+</ul>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter1.html" class="nav-link next">第 1 章：数字人数据项目总览与合规基础 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

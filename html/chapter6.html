@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第 6 章：竞品 App 与互动大屏的数据采集与对比测试</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <ul class="nav-list"><li class=""><a href="index.html">面向数字人模型标注数据采集（SFT / DPO）的实战教程</a></li><li class=""><a href="chapter1.html">第 1 章：数字人数据项目总览与合规基础</a></li><li class=""><a href="chapter2.html">第 2 章：语音采集与录制准备：录音棚、调音师、声优与设备选型</a></li><li class=""><a href="chapter3.html">第 3 章：视频与动捕采集：模特、场地与面部表情捕捉</a></li><li class=""><a href="chapter4.html">第 4 章：标注、清洗与质检——从原始素材到可训练数据</a></li><li class=""><a href="chapter5.html">第 5 章：业界实践拆解——以米哈游等成熟体系为例</a></li><li class="active"><a href="chapter6.html">第 6 章：竞品 App 与互动大屏的数据采集与对比测试</a></li><li class=""><a href="chapter7.html">第 7 章：利用 gpt-realtime、Gemini 等 API 搭建采集与标注工具链</a></li><li class=""><a href="chapter8.html">第 8 章：项目管理、成本估算与落地建议</a></li><li class=""><a href="CLAUDE.html">Untitled</a></li></ul>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="6-app">第 6 章：竞品 App 与互动大屏的数据采集与对比测试</h1>
+<h2 id="1">1. 开篇：把竞品当作“免费的老师”</h2>
+<p>在数字人（Digital Human）产品的研发中，竞品数据不仅仅是用于写 PPT 的分析材料，它们是<strong>现成的、极高价值的 SFT（有监督微调）与 DPO（直接偏好优化）语料库</strong>。</p>
+<p>你的竞争对手已经花费数百万去调优 ASR（语音识别）的端点检测、LLM 的回复逻辑以及 TTS（语音合成）的情感表达。通过系统性地采集和分析这些数据，我们可以：</p>
+<ol>
+<li><strong>建立“体验基线”（Baseline）</strong>：量化行业标准，明确“多少毫秒的延迟是用户无法忍受的”。</li>
+<li><strong>挖掘“负面样本”（Negative Samples）</strong>：竞品的每一次“答非所问”、每一个“恐怖谷表”、每一次“被用户打断后的死机”，都是训练 DPO 模型最好的“Rejected”数据。</li>
+<li><strong>逆向交互逻辑</strong>：学习头部产品如何处理<strong>打断（Barge-in）</strong>、<strong>静默</strong>、<strong>噪音干扰</strong>等极端场景。</li>
+</ol>
+<p>本章将手把手教你如何搭建一套<strong>广播级</strong>的采集链路，无论是手机端 App 还是商场里的互动大屏，都能把它们的数据“扒”下来变成你的资产。</p>
+<hr />
+<h2 id="2-app">2. 手机端数字人 App：高保真采集链路</h2>
+<p>不要使用手机自带的“屏幕录制”！自带录屏会占用手机 CPU 资源，导致数字人掉帧，且录制的音频往往经过了系统内部的压缩，无法还原真实的音质细节。</p>
+<p>我们需要构建一个<strong>“外部观察者”</strong>视角的采集环境。</p>
+<h3 id="21-a-pc">2.1 方案 A：软件投屏 + PC 录制（适合批量采集内容）</h3>
+<p>适合采集对话逻辑、TTS 音色和基础动作。</p>
+<ul>
+<li><strong>原理</strong>：通过 Wi-Fi 或 USB 将手机画面无损传输到 PC，利用 OBS Studio 进行高码率录制</li>
+<li><strong>优点</strong>：成本低，设置快。</li>
+<li><strong>缺点</strong>：存在 Wi-Fi 传输延迟，不适合测试毫秒级响应速度。</li>
+</ul>
+<p><strong>推荐工具链</strong>：</p>
+<ul>
+<li><strong>iOS</strong>: 使用 AirPlay 接收端软件（推荐 <code>AirServer</code> 或 <code>Reflector</code>）-&gt; OBS 窗口捕获。</li>
+<li><strong>Android</strong>: 使用有线投屏工具（推荐 <code>scrcpy</code> + <code>sndcpy</code> 或商业软件如 <code>ApowerMirror</code>） -&gt; OBS 窗口捕获。</li>
+</ul>
+<h3 id="22-b">2.2 方案 B：硬件采集卡 + 物理分流（适合延迟与画质评测）</h3>
+<p><strong>这是专业团队的标准配置</strong>。如果你要测试“端到端延迟（Latency）”，必须使用此方案。</p>
+<p><strong>硬件清单</strong>：</p>
+<ol>
+<li><strong>视频采集卡</strong>：Elgato HD60 X 或同级别支持 4K/60fps 采集的设备。</li>
+<li><strong>HDMI 转接器</strong>：<ul>
+<li>iOS: Lightning/USB-C 转 HDMI 数字影音转换器（原厂为佳）。</li>
+<li>Android: 支持 DisplayPort Alt Mode 的 Type-C 扩展坞。</li>
+</ul>
+</li>
+<li><strong>监听耳机</strong>：插入采集卡的 Audio Out 口，实时监控底噪。</li>
+</ol>
+<p><strong>信号流向图</strong>：</p>
+<div class="codehilite"><pre><span></span><code>                                      +--------------------------+
+                                      |   PC (运行 OBS Studio)   |
+                                      |  [录制设置: MKV, 20Mbps] |
++-----------+       +----------+      +------------+-------------+
+|  测试手机  | ----&gt; | HDMI转接 | ---&gt; | 视频采集卡  |  (USB 3.0)
++-----------+       +----------+      +------------+-------------+
+      ^                                     |
+      | (手指点击屏幕)                        | (HDMI Passthrough)
+      |                                     v
++----------------+                  +--------------+
+|   辅助摄像机    |                  |  外接显示器   |
+| (拍摄手指操作)  |                  | (可选，监看用)|
++----------------+                  +--------------+
+</code></pre></div>
+
+<h3 id="23-obs">2.3 关键设置：OBS 多音轨录制</h3>
+<p>在采集竞品时，我们往往需要同时录制<strong>“竞品的声音”</strong>和<strong>“测试人员的声音（提问）”</strong>。</p>
+<ul>
+<li><strong>错误做法</strong>：将两个声音混在一个音轨里。这会导致后续无法自动化切分数据。</li>
+<li><strong>正确做法</strong>：在 OBS 中设置<strong>多音轨（Multi-track Audio）</strong>。<ul>
+<li>轨道 1：系统混音（方便预览）。</li>
+<li>轨道 2：采集卡音频（仅竞品说话）。</li>
+<li>轨道 3：PC 外接麦克风（仅测试人员说话）。</li>
+</ul>
+</li>
+</ul>
+<hr />
+<h2 id="3-kiosk">3. 互动大屏幕（Kiosk）：实地拍摄与环境攻坚</h2>
+<p>商场、展厅、银行的数字人大屏通常无法安装录屏软件。我们必须进行<strong>“屏摄（Screen Recording via Camera）”</strong>。这比手机录制难得多，面临三大敌人：<strong>反光、摩尔纹、环境噪音</strong>。</p>
+<h3 id="31">3.1 视觉采集：消灭摩尔纹与频闪</h3>
+<p>当你用相机拍摄 LED 或 LCD 屏幕时，常会看到彩色波浪条纹（摩尔纹）或黑色滚动条（频闪）。</p>
+<p><strong>Rule of Thumb（经验法则）：</strong></p>
+<ol>
+<li><strong>焦距选择</strong>：<strong>拒绝广角</strong>。<ul>
+<li>使用 50mm 或 85mm 长焦镜头。</li>
+<li>站得远一点（3-5米外），用长焦拉近。这能大幅减少屏幕畸变和摩纹。</li>
+</ul>
+</li>
+<li><strong>光圈与对焦（摩尔纹克星）</strong>：<ul>
+<li>如果摩尔纹严重，尝试<strong>开大光圈</strong>（如 f/2.8），让景深变浅。</li>
+<li><strong>终极秘技</strong>：手动对焦，让画面<strong>极其轻微地失焦（Soft Focus）</strong>。只要像素晶格刚好看不清，摩尔纹就会消失，而数字人的形象依然清晰可用。</li>
+</ul>
+</li>
+<li><strong>快门速度（频闪克星）</strong>：<ul>
+<li>屏幕刷新率通常是 60Hz 或 50Hz。</li>
+<li>将快门速度设为 <code>1/60</code>, <code>1/50</code>, <code>1/100</code>, <code>1/120</code>。在取景器中观察，直到黑色滚动条消失。</li>
+</ul>
+</li>
+<li><strong>消除反光</strong>：<ul>
+<li>给镜头装上 <strong>CPL 偏振镜</strong>，旋转镜片可滤除大部分屏幕玻璃反光。</li>
+<li>测试人员穿<strong>全黑衣物</strong>，避免倒影映在屏幕上。</li>
+</ul>
+</li>
+</ol>
+<h3 id="32">3.2 音频采集：在嘈杂中提取人声</h3>
+<p>大屏通常位于嘈杂的公共环境。如果直接用相机收音，你将得到全是背景杂音的数据，导致 ASR 识别率极低。</p>
+<p><strong>设备方案</strong>：</p>
+<ul>
+<li><strong>枪式麦克风（Shotgun Mic）</strong>：如 Sennheiser MKH 416 或 Rode NTG3（预算有限可用 Rode VideoMic）。<ul>
+<li><em>摆放</em>：使用灯架或吊杆，尽可能靠近屏幕的扬声器位置，但这不能挡住画面。</li>
+</ul>
+</li>
+<li><strong>独立录音机</strong>：如 Zoom H5/H6。<ul>
+<li><em>同步</em>：不要依赖无线传输到相机，最好独立录制 WAV 文件。</li>
+</ul>
+</li>
+</ul>
+<h3 id="33-clapperboard">3.3 数据同步：打板（Clapperboard）</h3>
+<p>因为画面（相机）和声音（录音机）是分开录的，后期必须对齐。</p>
+<ul>
+<li><strong>操作</strong>：在开始交互前，测试人员对着镜头和麦克风，用力拍一下手（或使用专业打板）。</li>
+<li><strong>后期</strong>：在剪辑软件中，将拍手的<strong>视觉接触点</strong>与音频波形的<strong>最大峰值</strong>对齐。</li>
+</ul>
+<hr />
+<h2 id="4">4. 压力测试脚本与互动指标体系</h2>
+<p>不要像普通用户一样闲聊。你需要像<strong>质检工程师</strong>一样去攻击竞品的弱点。</p>
+<h3 id="41-the-torture-script">4.1 压力测试脚本设计 (The "Torture" Script)</h3>
+<p>请准备好标准化的测试流程，并在每次录制时严格执行：</p>
+<ol>
+<li><strong>唤醒与重置测试</strong><ul>
+<li>连续唤醒：“你好小爱...你好小爱...你好小爱”（测试唤醒灵敏度与冷却时间）。</li>
+</ul>
+</li>
+<li><strong>全双工/打断测试 (Barge-in)</strong><ul>
+<li>数字人正在说话时，突然插入指令：“停一下，换个话题”。</li>
+<li><em>观察点</em>：它是否能瞬间闭嘴？声音截断是否自然（有无淡出）？表情是否从说话切换到倾听？</li>
+</ul>
+</li>
+<li><strong>极速交互测试</strong><ul>
+<li>不等它说完，连续问三个短问题：“天气？”“几点了？”“你叫什么？”</li>
+<li><em>观察点</em>：系统是崩溃、排队处理，还是丢弃旧指令？</li>
+</ul>
+</li>
+<li><strong>长文本/逻辑陷阱</strong><ul>
+<li>“请帮我读一下这篇 800 字的文章...”（测试长时间口型同步稳定性）。</li>
+<li>“我吃不下了，但我还很饿，为什么？”（测试逻辑推理与微表情）。</li>
+</ul>
+</li>
+</ol>
+<h3 id="42">4.2 量化指标看板</h3>
+<p>| 指标名称 | 英文缩写 | 定义 | 测试工具 | 优秀标准 (参考) |</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">指标名称</th>
+<th style="text-align: left;">英文缩写</th>
+<th style="text-align: left;">定义</th>
+<th style="text-align: left;">测试工具</th>
+<th style="text-align: left;">优秀标准 (参考)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>首字延迟</strong></td>
+<td style="text-align: left;"><strong>TTFT</strong> (Time To First Token)</td>
+<td style="text-align: left;">用尾音结束 -&gt; 数字人发出第一个音节的时间</td>
+<td style="text-align: left;">视频剪辑软件 (数帧)</td>
+<td style="text-align: left;">&lt; 1.0s (优)<br>1.0-1.5s (良)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>首帧延迟</strong></td>
+<td style="text-align: left;"><strong>TTFV</strong> (Time To First Viseme)</td>
+<td style="text-align: left;">用户尾音结束 -&gt; 数字人嘴型开始动的时间</td>
+<td style="text-align: left;">视频剪辑软件</td>
+<td style="text-align: left;">应与 TTFT 几乎一致</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>音画同步差</strong></td>
+<td style="text-align: left;"><strong>Lip-sync Error</strong></td>
+<td style="text-align: left;">声音起点与嘴型起点的时间差</td>
+<td style="text-align: left;">视频剪辑软件</td>
+<td style="text-align: left;">&lt; 80ms</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>打断响应</strong></td>
+<td style="text-align: left;"><strong>Barge-in Latency</strong></td>
+<td style="text-align: left;">用户发出打断指令 -&gt; 数字人完全静音的时间</td>
+<td style="text-align: left;">视频剪辑软件</td>
+<td style="text-align: left;">&lt; 500ms</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>静默表现</strong></td>
+<td style="text-align: left;"><strong>Idle Behavior</strong></td>
+<td style="text-align: left;">无交互时的动作循环丰富度</td>
+<td style="text-align: left;">人工计数</td>
+<td style="text-align: left;">1分钟内无重复大动作</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="5-sft-dpo">5. 从采集到数据集：SFT 与 DPO 的转化</h2>
+<p>采集回来的数小时视频，如何变成训练数据？</p>
+<h3 id="51">5.1 数据清洗与结构化</h3>
+<ol>
+<li><strong>自动切分</strong>：利用脚本检测音频中的“静音段”，将长视频切分为 <code>User_Query</code> + <code>Agent_Response</code> 的短对话对。</li>
+<li><strong>ASR 转写</strong>：使用 Whisper (large-v3 model) 对音进行转写。<ul>
+<li><em>提示</em>：由于你是分轨录制的，可以分别转写用户侧和竞品侧，准确率极高。</li>
+</ul>
+</li>
+</ol>
+<h3 id="52-sft">5.2 转化为 SFT 数据（学习其优点）</h3>
+<p>如果竞品的<strong>角色扮演（Roleplay）</strong>感很强，或者<strong>动作编排</strong>很自然：</p>
+<ul>
+<li><strong>数据格式示例</strong>：</li>
+</ul>
+<div class="codehilite"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;instruction&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;扮演一个傲娇的二次元少女，回答&#39;你喜欢我吗&#39;&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;input&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;output&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;哼，谁...谁喜欢你了！（把头扭向一边，脸颊微红）我只是不讨厌你罢了！&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;motion_labels&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;head_turn_right&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;blush&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;arms_crossed&quot;</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><strong>用途</strong>：训练 LLM 学习这种说话风格，或训练动作模型学习 <code>output</code> 文本与 <code>motion_labels</code> 的对应关系。</li>
+</ul>
+<h3 id="53-dpo">5.3 转化为 DPO 数据（学习人类偏好）</h3>
+<p>DPO 需要“成对”的数据（Winner vs. Loser）。我们可以用<strong>竞品 vs. 自家旧模型</strong>，或者<strong>竞品 A vs. 竞品 B</strong>。</p>
+<ul>
+<li><strong>场景</strong>：用户打断数字人说话。</li>
+<li><strong>竞品 A (Winner)</strong>: 立即停止说话，身体前倾，眼神聚焦用户，发出“嗯？”的疑惑音。</li>
+<li><strong>竞品 B (Loser)</strong>: 继续把话说完才停，或者直接生硬地切断音频（有爆音），表情僵在最后一帧。</li>
+<li><strong>数据构造</strong>：</li>
+</ul>
+<div class="codehilite"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;prompt&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;[User Interrupts]&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;chosen&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Stop audio immediately [fade_out: 50ms]; Anim: Transition to &#39;Listening_Idle&#39;; Sound: &#39;Hmm?&#39;&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;rejected&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Continue audio for 2s; Anim: Freeze; Sound: None&quot;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<hr />
+<h2 id="6">6. 本章小结</h2>
+<ol>
+<li><strong>工欲善其事</strong>：手机端采集必上<strong>采集卡</strong>或低延迟投屏，大屏采集必上<strong>长焦镜头</strong>和<strong>枪式麦克风</strong>。</li>
+<li><strong>像科学家一样测试</strong>：建立标准化的压力测试脚本，量化 <strong>TTFT</strong> 和 <strong>ASR 纠错率</strong>，拒绝“感觉还行”这种主观评价。</li>
+<li><strong>对抗摩尔纹</strong>：拍摄屏幕时，手动对焦至<strong>轻微失焦</strong>是解决摩尔纹最实用的 Rule of Thumb。</li>
+<li><strong>变废为宝</strong>：竞品的错误表现（延迟大、表情僵硬）是极佳的 DPO 负样本，能教你的模型“不要做什么”。</li>
+</ol>
+<hr />
+<h2 id="7">7. 练习题</h2>
+<h3 id="50">基础题 (50%)</h3>
+<ol>
+<li><strong>设备连接</strong>：你需要测试一款 Android 数字人 App 的精准延迟。请画出使用 Elgato 采集卡的连线图，并特别说明音频是如何传输的。</li>
+<li><strong>指标计算</strong>：在 Premiere 中查看录像（60fps）。<ul>
+<li>第 100 帧：测试人员说完最后一个字。</li>
+<li>第 145 帧：数字人音频波形出现。</li>
+<li>第 155 帧：数字人嘴巴开始动。</li>
+<li>请计算：<strong>TTFT</strong> 是多少秒？<strong>音画同步误差</strong>是多少毫秒？</li>
+</ul>
+</li>
+<li><strong>环境处理</strong>：在展厅拍摄大屏时，发现画面有明显的黑色条纹在上下滚动。你应该调整相机的哪个参数？往哪个方向调？</li>
+</ol>
+<h3 id="50_1">挑战题 (50%)</h3>
+<ol start="4">
+<li><strong>脚本设计</strong>：设计一个专门用于测试数字人“多模态对齐能力”的测试用例。<ul>
+<li><em>Hint：这就好比让它做“左手画圆右手画方”，不仅要看它说什么，还要看它做么。</em></li>
+</ul>
+</li>
+<li><strong>逆向工程</strong>：你发现某竞品 App 在弱网环境下（丢包率 20%）依然能流畅对话，只是音质变差。请分析它可能采用了什么技术策略？<ul>
+<li><em>Hint：思考音频编码、流式传输、端侧缓存。</em></li>
+</ul>
+</li>
+<li><strong>数据构造</strong>：你收集到了竞品在回答“那个...我...我想...”这种犹豫语句时的两种表现。<ul>
+<li>表现 A：一直等待，直到用户说完。</li>
+<li>表现 B：抢话，说“没听清请再说一遍”。</li>
+<li>请基于此构建一条 DPO 数据，并说明理由（哪个是 Chosen，哪个是 Rejected，取决于什么场景？）。</li>
+</ul>
+</li>
+</ol>
+<details>
+<summary>点击查看练习题答案参考</summary>
+<ol>
+<li><strong>设备连接</strong>：Android手机 (Type-C) -&gt; HDMI 扩展坞 -&gt; HDMI 线 -&gt; Elgato 采集卡 Input -&gt; PC (OBS)。<strong>音频重点</strong>：音频随 HDMI 信号传输。手机必须处于静音模式（或通过扩展坞耳机孔监听），确保声音不从手机喇叭出来，而是直接进入采集卡，避免二次录造成的音质损失。</li>
+<li><strong>指标计算</strong>：<ul>
+<li>TTFT = (145 - 100) / 60 = 0.75 秒。</li>
+<li>音画同步误差 = (155 - 145) / 60 * 1000 ≈ 166 毫秒（声音比画面早 166ms，属于体验较差）。</li>
+</ul>
+</li>
+<li><strong>环境处理</strong>：调整<strong>快门速度（Shutter Speed）</strong>。通常需要调慢或微调（如从 1/200 调到 1/100 或 1/60），使其与屏幕刷新率倍数匹配。</li>
+<li><strong>脚本设计</strong>：指令：“请做一个生气的表情，但是用开心的语气说‘今天天气真好’”。<ul>
+<li>观察点：模型是否能分离控制面部 Blendshape（愤怒）和 TTS 情感（开心）。大多数低端模型会发生冲突。</li>
+</ul>
+</li>
+<li><strong>逆向工程</strong>：竞品可能采用了<strong>自适应码率（ABR）</strong>音频流（类似 WebRTC 的策略）。在网络差时，自动降低音频采样率或 Opus 编码的码率以保证低延迟，牺牲音质换取流畅度。或者它在端侧有强大的<strong>丢包补偿（PLC）</strong>算法。</li>
+<li><strong>数据构造</strong>：<ul>
+<li><strong>Chosen</strong>: 表现 A (等待)。</li>
+<li><strong>Rejected</strong>: 表现 B (抢话)。</li>
+<li><strong>理由</strong>：在拟人化交互中，容忍用户的犹豫（Disfluency）是高级智能的表现。抢话会被视为粗鲁或系统呆板。DPO 应鼓励模型展现“耐心”。</li>
+</ul>
+</li>
+</ol>
+</details>
+<hr />
+<h2 id="8-gotchas">8. 常见陷阱与错误 (Gotchas)</h2>
+<h3 id="1_1">🔴 陷阱 1：忽视“第一人称”与“第三人称”视角的差异</h3>
+<p><strong>错误</strong>：只采集数字人的正脸画面（Observed View）。
+<strong>后果</strong>：丢失了交互上下文。你不知道数字人做这个动作是因为用户点了屏幕哪里，还是因为它自己想动。
+<strong>建议</strong>：如果是触摸屏交互，务必使用<strong>双机位</strong>：一个拍屏幕内容，一个拍用户的手部操作，或者直接录制手指触控的坐标数据（如果能 hook 到的话）。</p>
+<h3 id="2">🔴 陷阱 2：在非高峰时段测试云端模型</h3>
+<p><strong>错误</strong>：半夜 2 点测试竞品，发现速度飞快，以此作为基准。
+<strong>后果</strong>：用户实际使用通常在白天。云端 GPU 在高峰期会有排队延迟。
+<strong>建议</strong>：测试必须覆盖<strong>早、中、晚</strong>三个时段，取平均值（P50）和长尾值（P99）。</p>
+<h3 id="3">🔴 陷阱 3：音频采样率不匹配</h3>
+<p><strong>错误</strong>：OBS 录制设为 44.1kHz，但竞品（或采集卡）输出是 48kHz。
+<strong>后果</strong>：录下来的声音会有细微的杂音或时钟漂移（随着时间推移，音画不同步越来越严重）。
+<strong>建议</strong>：全链路统一设置为 <strong>48kHz</strong>（这是视频制作的行业标准）。</p>
+<h3 id="4_1">🔴 陷阱 4：被“闲聊模式”欺骗</h3>
+<p><strong>错误</strong>：只测试简单的“你好”、“吃了吗”。
+<strong>后果</strong>：很多竞品对高频闲聊有“缓存”或“预置规则”，响应极快。但这不代表其大模型生成能力强。
+<strong>建议</strong>：必须使用<strong>不可预测的 Query</strong>（如当天的具体新闻、复杂的数学题）来强制竞品进行实时推理（Inference）。</p>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter5.html" class="nav-link prev">← 第 5 章：业界实践拆解——以米哈游等成熟体系为例</a><a href="chapter7.html" class="nav-link next">第 7 章：利用 gpt-realtime、Gemini 等 API 搭建采集与标注工具链 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

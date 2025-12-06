@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第 4 章：标注、清洗与质检——从原始素材到可训练数据</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <ul class="nav-list"><li class=""><a href="index.html">面向数字人模型标注数据采集（SFT / DPO）的实战教程</a></li><li class=""><a href="chapter1.html">第 1 章：数字人数据项目总览与合规基础</a></li><li class=""><a href="chapter2.html">第 2 章：语音采集与录制准备：录音棚、调音师、声优与设备选型</a></li><li class=""><a href="chapter3.html">第 3 章：视频与动捕采集：模特、场地与面部表情捕捉</a></li><li class="active"><a href="chapter4.html">第 4 章：标注、清洗与质检——从原始素材到可训练数据</a></li><li class=""><a href="chapter5.html">第 5 章：业界实践拆解——以米哈游等成熟体系为例</a></li><li class=""><a href="chapter6.html">第 6 章：竞品 App 与互动大屏的数据采集与对比测试</a></li><li class=""><a href="chapter7.html">第 7 章：利用 gpt-realtime、Gemini 等 API 搭建采集与标注工具链</a></li><li class=""><a href="chapter8.html">第 8 章：项目管理、成本估算与落地建议</a></li><li class=""><a href="CLAUDE.html">Untitled</a></li></ul>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="4">第 4 章：标注、清洗与质检——从原始素材到可训练数据</h1>
+<h2 id="1">1. 开篇段落</h2>
+<p>在数字人模型的开发中，流传着一句铁律：“<strong>Garbage In, Garbage Out（垃圾进，垃圾出）</strong>”。无论你的基座模型（Base Model）有多先进，如果喂给它的数据包含噪音、音画不同步或错误的表情标签，训练出的数字人就会表现出“肢体不协调”、“口不对心”甚至“精神分裂”。</p>
+<p>对于数字人项目，<strong>标注（Annotation）</strong> 不仅仅是把语音转成文字，更包括了对<strong>韵律（Prosody）</strong>、<strong>情绪（Emotion）</strong>、<strong>动作语义（Motion Semantics）</strong> 的多维度解码。本章将详细拆解如何建立一条类似于游戏大厂（如米哈游、育碧）的内容生产流水线，将堆积如山的原始音视频素材，精炼成 SFT（有监督微调）和 DPO（直接偏好优化）所需的“黄金数据”。</p>
+<p><strong>本章学习目标</strong>：</p>
+<ol>
+<li><strong>掌握工业级清洗标准</strong>：如何利用工具和规则剔除 90% 的低质数据。</li>
+<li><strong>精通多模态标注规范</strong>：从文本转写到面部 Blendshape 的对齐细节。</li>
+<li><strong>构建 SFT 与 DPO 数据集</strong>：理解两种数据格式的区别及其对模型行为的影响。</li>
+<li><strong>建立质量控制（QA）体系</strong>：如何管理外包/学生团队，利用一致性校验（Consistency Check）保证数据质量。</li>
+</ol>
+<hr />
+<h2 id="2">2. 文字论述</h2>
+<h3 id="21-pipeline">2.1 数据处理流水线（Pipeline）架构</h3>
+<p>一个成熟的数字人数据工厂，其流程应该是<strong>线性的、可回溯的、分阶段的</strong>。</p>
+<div class="codehilite"><pre><span></span><code>[阶段 0: 原始素材库 Raw Data]
+(视频 .mp4 / 音频 .wav / 动捕 .fbx / 面捕 .csv)
+      |
+      v
+[阶段 1: 自动化预处理 (Pre-processing)] 
+-&gt; 格式统一 (FFmpeg) -&gt; 自动去噪 -&gt; VAD切分 -&gt; ASR初稿 -&gt; 动捕重定向 (Retargeting)
+      |
+      v
+[阶段 2: 数据清洗 (Cleaning)]
+-&gt; 剔除静音/爆音 -&gt; 剔除T-pose/穿模 -&gt; 敏感信息过滤 (PII Removal)
+      |
+      v
+[阶段 3: 人工精细标注 (Annotation)] &lt;--- 最耗时环节
+-&gt; 文本校对 (多音字/韵律) -&gt; 情感打标 -&gt; 动作语义分割 -&gt; 音画强对齐
+      |
+      v
+[阶段 4: 质量控制 (QA &amp; Audit)]
+-&gt; 自动化脚本检查 -&gt; 专家随机抽检 (Spot Check) -&gt; 坏例打回重修
+      |
+      v
+[阶段 5: 格式化组装 (Formatting)]
+-&gt; 组装 SFT JSONL -&gt; 构造 DPO 对比对 -&gt; 划分 Train/Val/Test 集
+</code></pre></div>
+
+<hr />
+<h3 id="22">2.2 深度清洗：什么数据是“有毒”的？</h3>
+<p>清洗的目的是<strong>减负</strong>和<strong>提纯</strong>。以下是针对数字人的具体清洗标准：</p>
+<h4 id="a">A. 语音数据清洗</h4>
+<ol>
+<li><strong>信噪比（SNR）硬指标</strong>：<ul>
+<li><strong>Rule of Thumb</strong>：训练级数据的 SNR 应 &gt; 25dB。背景中不能有明显的持续底噪（如空调声）或突发噪音（如关门声）。</li>
+<li><strong>响度统一</strong>：使用工具将所有音频归一化到 <strong>-23 LUFS</strong> (广播标准) 或 <strong>-14 LUFS</strong> (流媒体标准)，避免模型生成的语音忽大忽小。</li>
+</ul>
+</li>
+<li><strong>截断与静音（VAD）</strong>：<ul>
+<li><strong>首尾静音</strong>：保留 200ms-300ms 的静音（Padding）。<strong>切勿切得太死</strong>，否则模型说话会像“机关枪”，失去呼吸感。</li>
+<li><strong>爆音检测</strong>：波形图触顶（Clipping）的样本直接丢弃，无法修复。</li>
+</ul>
+</li>
+</ol>
+<h4 id="b">B. 视觉与动捕清洗</h4>
+<ol>
+<li><strong>T-pose 与 A-pose</strong>：<ul>
+<li>动捕设备通常在开始和结束需要演员摆 T-pose 校准。这些帧必须切除。如果混入训练集，数字人每次说话前都会莫名其妙地把手平举一次。</li>
+</ul>
+</li>
+<li><strong>穿模与漂移（Jitter/Sliding）</strong>：<ul>
+<li><strong>脚滑（Foot Sliding）</strong>：这是动捕数据的常见病。如果脚底在地面滑动，需要通过 MotionBuilder 等软件修复，或者直接标记为“不可用”。</li>
+<li><strong>自穿模</strong>：手穿过身体、手指打结。轻微的可忽略，严重的直接丢弃。</li>
+</ul>
+</li>
+<li><strong>面捕数据抖动</strong>：<ul>
+<li>基于视觉（如 iPhone ARKit）的面捕常有高频噪点。建议先过一遍<strong>平滑滤波（Smoothing Filter）</strong>，但要注意不能把“眨眼”等快速动作给平滑没了。</li>
+</ul>
+</li>
+</ol>
+<hr />
+<h3 id="23-sft">2.3 SFT 标注：赋予模型“人设”与“知识”</h3>
+<p>SFT（Supervised Fine-Tuning）教会模型“怎么说话”。</p>
+<h4 id="1-asr">1. ASR 转写与“精标”</h4>
+<p>自动语音识别（ASR）如 Whisper 只能出初稿，人工介入必须关注以下细节：</p>
+<ul>
+<li><strong>多音字（Polyphones）</strong>：必须标注正确读音。例如“你真行（xíng）” vs “银行（háng）”。建议使用拼音标注或 SSML 标签。</li>
+<li><strong>语气词与口癖</strong>：<ul>
+<li><strong>保留</strong>：自然的“嗯...”、“那个...”、“哈哈”应保留，这能增加拟人感。</li>
+<li><strong>删除</strong>：口吃、明显的说错话重读应删除（并同步剪辑音频）。</li>
+</ul>
+</li>
+<li><strong>韵律边界（Prosody Boundaries）</strong>：<ul>
+<li>高级注会标记 <code>#1</code> (韵律词边界)、<code>#3</code> (呼吸停顿)。这对 TTS (语音合成) 至关重要。</li>
+</ul>
+</li>
+</ul>
+<h4 id="2-jsonl">2. 格式设计（JSONL 示例）</h4>
+<p>模型训练通常需要 JSONL 格式。对于数字人，除了文本，还需要<strong>元数据（Metadata）</strong>。</p>
+<div class="codehilite"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;role_xiaoxi_00125&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;messages&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;system&quot;</span><span class="p">,</span><span class="w"> </span>
+<span class="w">      </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;你是&#39;小希&#39;，22岁，性格傲娇的虚拟主播。说话喜欢带反问句。&quot;</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;user&quot;</span><span class="p">,</span><span class="w"> </span>
+<span class="w">      </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;主播，这游戏太难了吧，要不换一个？&quot;</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assistant&quot;</span><span class="p">,</span><span class="w"> </span>
+<span class="w">      </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;哈？这就放弃了？(不屑) 看着吧，本小姐一次就能通关！&quot;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">&quot;meta_info&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;emotion&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;arrogant_confidence&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;intensity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.8</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;audio_file&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;s3://data/audio/00125.wav&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;motion_file&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;s3://data/mocap/00125.fbx&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;blendshape_file&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;s3://data/face/00125.json&quot;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<hr />
+<h3 id="24">2.4 多模态对齐与标注：赋予模型“演技”</h3>
+<p>这是数字人与普 LLM 最大的区别。我们需要将<strong>文本、声音、表情、动作</strong>在时间轴上严丝合缝地对齐。</p>
+<h4 id="1-semantic-motion-alignment">1. 语义-动作对齐（Semantic-Motion Alignment）</h4>
+<p>标注员需要给动作打标签。</p>
+<ul>
+<li><strong>动作库定义</strong>：建立一个包含 50-100 个动作的标准化文档（Codebook）。<ul>
+<li><em>例如</em>：<code>G_Greet_01</code> (挥手), <code>G_Think_02</code> (托腮), <code>G_Refuse_01</code> (双手交叉)。</li>
+</ul>
+</li>
+<li><strong>时间戳标注</strong>：动作何时开始（Onset）、何时达到高潮（Apex）、何时结束（Offset）。<ul>
+<li><strong>Rule of Thumb</strong>：动作通常比声音<strong>早 150ms-300ms</strong> 发生（Gesture Precedes Speech）。如果在说话后才做动作，看起来会像反应迟钝。</li>
+</ul>
+</li>
+</ul>
+<h4 id="2-lip-sync-expression">2. 表情对齐（Lip-sync &amp; Expression）</h4>
+<ul>
+<li><strong>口型同步</strong>：误差容忍度 &lt; 30ms（约 1 帧）。</li>
+<li><strong>情绪对齐</strong>：如果语音是“大哭”，面部 Blendshape 必须在同一时间帧显示 <code>mouthFrown</code> 和 <code>eyeSquint</code>。</li>
+<li><strong>眼神接触（Eye Contact）</strong>：标注员需标记哪些片段是“看用户（镜头）”，哪些是“看向思考区（虚空）”。</li>
+</ul>
+<hr />
+<h3 id="25-dpo">2.5 DPO 数据构造：对齐“人类偏好”</h3>
+<p>SFT 让模型会说话，DPO（Direct Preference Optimization）让模型说得<strong>好听、好看</strong>。这需要构造 $(x, y_w, y_l)$ 三元组。</p>
+<h4 id="1-dpo">1. 语音/文本维度的 DPO</h4>
+<ul>
+<li><strong>场景</strong>：用户问“你喜欢我吗？”</li>
+<li><strong>Winner ($y_w$)</strong>：（声音羞涩，语速慢）“嗯...其、其实...挺喜欢的。”（符合傲娇人设）</li>
+<li><strong>Loser ($y_l$)</strong>：（声音平淡，语速正常）“我喜欢你。”（虽然内容对，但OOC - Out of Character）</li>
+</ul>
+<h4 id="2-dpo">2. 动作/多模态维度的 DPO</h4>
+<ul>
+<li><strong>场景</strong>：激动的演讲。</li>
+<li><strong>Winner ($y_w$)</strong>：大手一挥的动作与重音词“现在”完美同步。</li>
+<li><strong>Loser ($y_l$)</strong>：动作幅度很小，或者动作在语音结束 0.5 秒后才做出来（Lag）。</li>
+<li><strong>如何构造</strong>：<ul>
+<li><strong>真实采集 vs 合成</strong>：通常 $y_w$ 来自真人采集的优质数据，$y_l$ 可以是机器生成僵硬动作，或者故意将 $y_w$ 的时间轴打乱作为负样本。</li>
+</ul>
+</li>
+</ul>
+<hr />
+<h3 id="26-qa-system">2.6 工业级质检体系（QA System）</h3>
+<p>不要相信人的自觉性，要相信流程。米哈游等大厂的经验表明，多层级的 QA 是必须的。</p>
+<h4 id="1_1">1. 人员分级架构</h4>
+<ul>
+<li><strong>L1 标注员（众包/学生）</strong>：负责基础的清洗和打标。</li>
+<li><strong>L2 审核员（组长）</strong>：<ul>
+<li>负责 100% 浏览 L1 的产出（快速过）。</li>
+<li>负责解决 L1 标记为“存疑（Unsure）”的难案（Corner Case）。</li>
+</ul>
+</li>
+<li><strong>L3 质检专家（PM/核心算法）</strong>：<ul>
+<li>负责制定标准。</li>
+<li><strong>随机抽检（Random Spot Check）</strong>：抽取 10% 的数据进行精查。</li>
+</ul>
+</li>
+</ul>
+<h4 id="2_1">2. 质检指标与反馈</h4>
+<ul>
+<li><strong>一致性系数（Cohen's Kappa）</strong>：让两个标注员标同一批数据，计算重合度。如果 Kappa &lt; 0.6，说明标注标准模糊，需要重新培训。</li>
+<li><strong>错误率红线</strong>：<ul>
+<li><strong>文本错误</strong>：&lt; 1%（错字/漏字）。</li>
+<li><strong>时间戳误差</strong>：&lt; 50ms。</li>
+<li><strong>返工机制</strong>：如果一批数据（Batch = 100条）中 L3 抽检发现超过 5 条错误，<strong>整包退回</strong>重做，不予结算。这是保证质量的最有效手段。</li>
+</ul>
+</li>
+</ul>
+<hr />
+<h2 id="3">3. 本章小结</h2>
+<ul>
+<li><strong>清洗是第一生产力</strong>：使用 SNR、LUFS 和 VAD 技术，在数据进入人工环节前自动剔除 90% 的废料。</li>
+<li><strong>多模态的核心是“同步”</strong>：动作早于声音（150ms），口型严丝合缝（&lt;30ms），是数字人“生动”的关键。</li>
+<li><strong>SFT 赋予能力，DPO 赋予灵魂</strong>：SFT 数据要求准确的文本和动作标签；DPO 数据要求构建“好 vs 差”的对比样本，用于强化人设。</li>
+<li><strong>质量靠体系</strong>：建立 L1/L2/L3 三级质检架构，用“一致性校验”和“整包打回”机制迫使标注团队维持高标准。</li>
+</ul>
+<hr />
+<h2 id="4_1">4. 练习题</h2>
+<h3 id="_1">基础题</h3>
+<ol>
+<li>
+<p><strong>坏样本识别</strong>：你收到一段音频，波形图显示中间有一段被“削平”了（Flat top）。这是什么现象？对模型训练有什么危害？应该如处理？
+    <details markdown="1">
+    <summary><em>点击查看提示</em></summary>
+    提示：这是 Clipping（削波/爆音）。会导致模型生成破音。无法修复，必须丢弃。
+    </details></p>
+</li>
+<li>
+<p><strong>JSONL 纠错</strong>：检查以下 SFT 数据格式，指出至少 2 个错误。</p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;messages&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;user&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;你好&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;bot&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;你好呀&quot;</span><span class="p">}],</span><span class="w"> </span><span class="nt">&quot;audio&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;C:/Users/Admin/Desktop/01.wav&quot;</span><span class="p">}</span>
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code><span class="o">&lt;</span><span class="n">details</span><span class="w"> </span><span class="n">markdown</span><span class="o">=</span><span class="s2">&quot;1&quot;</span><span class="o">&gt;</span>
+<span class="o">&lt;</span><span class="n">summary</span><span class="o">&gt;&lt;</span><span class="n">em</span><span class="o">&gt;</span><span class="n">点击查看提示</span><span class="o">&lt;/</span><span class="n">em</span><span class="o">&gt;&lt;/</span><span class="n">summary</span><span class="o">&gt;</span>
+<span class="n">提示：1</span><span class="p">.</span><span class="w"> </span><span class="n">缺少</span><span class="w"> </span><span class="n n-Quoted">`system`</span><span class="w"> </span><span class="n">角色定义；2</span><span class="p">.</span><span class="w"> </span><span class="n">角色名应标准化为</span><span class="w"> </span><span class="n n-Quoted">`user`</span><span class="o">/</span><span class="n n-Quoted">`assistant`</span><span class="w"> </span><span class="n">而非</span><span class="w"> </span><span class="n n-Quoted">`bot`</span><span class="n">；3</span><span class="p">.</span><span class="w"> </span><span class="n">文件路径使用了本地绝对路径，应使用相对路径或对象存储路径（S3）。</span>
+<span class="o">&lt;/</span><span class="n">details</span><span class="o">&gt;</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>动作标签</strong>：如果数字人正在说“这不可能！”，以下哪个动作标签最合适？ A) <code>G_Idle</code> (站立呼吸)  B) <code>G_Reject_Strong</code> (双手猛烈摆动)  C) <code>G_Nod</code> (点头)。
+    <details markdown="1">
+    <summary><em>点击查看提示</em></summary>
+    提示：B。语义一致性是动作标注的核心。
+    </details></li>
+</ol>
+<h3 id="_2">挑战题</h3>
+<ol start="4">
+<li>
+<p><strong>DPO 策略设计</strong>：你的数字人是一个“高冷的古代剑客”。请设计一组 DPO 数据（包括 Prompt, Winner, Loser），重点体现<strong>韵律</strong>和<strong>用词</strong>的区别。
+    <details markdown="1">
+    <summary><em>点击查看提示</em></summary>
+    提示：Prompt: "这把剑多少钱？" Winner: (冷漠，语速慢，古风) "哼，凡铁岂可论价。不卖。" Loser: (热情，现代口语) "这个啊？五百块拿走！"
+    </details></p>
+</li>
+<li>
+<p><strong>流程优化</strong>：你的团队由 20 名兼职大学生组成，最近发现交付的数据中，动作和声音经常对不上（Time Lag）。作为项目经理，你将如何通过<strong>工具</strong>或<strong>流程</strong>的改进来系统性解决这个问题？
+    <details markdown="1">
+    <summary><em>点击查看提示</em></summary>
+    提示：1. 工具侧：开发可视化标注工具，加载音频波形和视频轨道，强制标注员通过“拖拽”对齐关键帧。2. 流程侧：引入“打板”（Clapper board）自动对齐；或者在 L2 审核环节增加专门的“同步检查”步骤。
+    </details></p>
+</li>
+<li>
+<p><strong>隐私合规</strong>：采集的高校学生面部视频需要入库用于训练通用的面部驱动模型（非特定人脸）。你需要对视频数据做什么处理？
+    <details markdown="1">
+    <summary><em>点击查看提示</em></summary>
+    提示：如果只训练 Blendshape 驱动，不需要皮肤纹理，可以提取 3D 关键点数据（Landmarks）后，丢弃原始 RGB 视频，或对 RGB 视频进行不可逆的面部模糊处理，仅保留训练所需的特征。
+    </details></p>
+</li>
+</ol>
+<hr />
+<h2 id="5-gotchas">5. 常见陷阱与错误 (Gotchas)</h2>
+<p>| 陷阱类型 | 具体描述 | 调试/避免技巧 |</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">陷阱类型</th>
+<th style="text-align: left;">具体描述</th>
+<th style="text-align: left;">调试/避免技巧</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>FPS 地狱</strong></td>
+<td style="text-align: left;">视频 24fps，动捕 60fps，Unity 引擎 30fps。导致导入后动作变慢或变快。</td>
+<td style="text-align: left;"><strong>统一时基</strong>：项目启动第一天，必须用白纸黑字规定：所有视频录制 <strong>30fps</strong> (或60)，动捕重采样至 <strong>30fps</strong>。不要混用。</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>过度归一化</strong></td>
+<td style="text-align: left;">所有的音频都被强行提到了 0dB，导致原本是“耳语”的片段听起来像“咆哮”。</td>
+<td style="text-align: left;"><strong>基于感知的响度控制</strong>：不要用 Peak Normalization，要用 <strong>LUFS (Loudness Units)</strong> 标准。耳语的 LUFS 应该比正常说话低。</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>标注员的“脑补”</strong></td>
+<td style="text-align: left;">标注员听不清某句话，就根据上下文自己编了一句填进去。</td>
+<td style="text-align: left;"><strong>设置“无法识别”标签</strong>：明确告诉标注员，听不清就标 <code>[UNK]</code> 或直接丢弃该句。<strong>SFT 训练最忌讳文本和语音不匹配</strong>，这会造成模型幻觉。</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>采样率漂移</strong></td>
+<td style="text-align: left;">长录音（&gt;10分钟）中，音画逐渐不同步，结尾差了半秒。</td>
+<td style="text-align: left;"><strong>硬件时钟同步</strong>：这是消费级声卡和摄像机常见问题。后期处理需进行线性时间拉伸（Time Stretch）。对于短句采集（&lt;15秒）通常可忽略。</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ID 灾难</strong></td>
+<td style="text-align: left;">多个采集对象的素材混在一起，文件名都是 <code>recording_001.wav</code>。</td>
+<td style="text-align: left;"><strong>UUID / 哈希命名法</strong>：不要用顺序数字命名。使用 <code>SpeakerID_Date_SessionID_Sequence</code> (如 <code>spk05_20231012_s01_0023.wav</code>)。</td>
+</tr>
+</tbody>
+</table>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter3.html" class="nav-link prev">← 第 3 章：视频与动捕采集：模特、场地与面部表情捕捉</a><a href="chapter5.html" class="nav-link next">第 5 章：业界实践拆解——以米哈游等成熟体系为例 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

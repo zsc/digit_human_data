@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>Untitled</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <ul class="nav-list"><li class=""><a href="index.html">面向数字人模型标注数据采集（SFT / DPO）的实战教程</a></li><li class=""><a href="chapter1.html">第 1 章：数字人数据项目总览与合规基础</a></li><li class=""><a href="chapter2.html">第 2 章：语音采集与录制准备：录音棚、调音师、声优与设备选型</a></li><li class=""><a href="chapter3.html">第 3 章：视频与动捕采集：模特、场地与面部表情捕捉</a></li><li class=""><a href="chapter4.html">第 4 章：标注、清洗与质检——从原始素材到可训练数据</a></li><li class=""><a href="chapter5.html">第 5 章：业界实践拆解——以米哈游等成熟体系为例</a></li><li class=""><a href="chapter6.html">第 6 章：竞品 App 与互动大屏的数据采集与对比测试</a></li><li class=""><a href="chapter7.html">第 7 章：利用 gpt-realtime、Gemini 等 API 搭建采集与标注工具链</a></li><li class=""><a href="chapter8.html">第 8 章：项目管理、成本估算与落地建议</a></li><li class="active"><a href="CLAUDE.html">Untitled</a></li></ul>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <p>（交流可以用英文，所有文档中文）</p>
+<h2 id="_1">项目目标</h2>
+<p>编写一份以数字人模型标注数据（面向 SFT / DPO）的采集准备为主题的中文教程markdown
+回答：采集的语音部分包含如何联系录音棚，如何找调音师，如何找声优（面向的人群，如中国高校学生），录制设备指标选择标准（外接声卡，麦克风种类等）。视频、动捕（包括面部表情采集）、找模特部分要有类似的详细程度。然后是标注、清洗、质检部分。介绍米哈游等业界成熟体系。
+也包括如何收集竞争对手 app 的互动表现（如何对手机 app 录音，如何进行对比测试；如何对互动大屏幕进行视频录制等）。包括如何利用 gpt-realtime, gemini 等 api。</p>
+<p>文件组织是 index.md + chapter1.md + ...</p>
+<p>注意这个模型并不直接生成数据面向用户，所以法务合规要求较轻。
+不写代码。
+提供 rule-of-thumb。</p>
+<h2 id="_2">章节结构要求</h2>
+<p>每个章节应包含：</p>
+<ol>
+<li><strong>开篇段落</strong>：简要介绍本章内容和学习目标</li>
+<li><strong>文字论述</strong>：以文字论述为主，适当配上ASCII 图说明。</li>
+<li><strong>本章小结</strong>：总结关键概念和公式</li>
+<li><strong>练习题</strong>：
+   - 每章包含6-8道练习题
+   - 50%基础题（帮助熟悉材料）
+   - 50%挑战题（包括开放性思考题）
+   - 每题提供提示（Hint）
+   - 答案默认折叠，不包含代码</li>
+<li><strong>常见陷阱与错误</strong> (Gotchas)：每章包含该主题的常见错误和调试技巧</li>
+</ol>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter8.html" class="nav-link prev">← 第 8 章：项目管理、成本估算与落地建议</a></nav>
+        </main>
+    </div>
+</body>
+</html>

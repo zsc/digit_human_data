@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第 3 章：视频与动捕采集：模特、场地与面部表情捕捉</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <ul class="nav-list"><li class=""><a href="index.html">面向数字人模型标注数据采集（SFT / DPO）的实战教程</a></li><li class=""><a href="chapter1.html">第 1 章：数字人数据项目总览与合规基础</a></li><li class=""><a href="chapter2.html">第 2 章：语音采集与录制准备：录音棚、调音师、声优与设备选型</a></li><li class="active"><a href="chapter3.html">第 3 章：视频与动捕采集：模特、场地与面部表情捕捉</a></li><li class=""><a href="chapter4.html">第 4 章：标注、清洗与质检——从原始素材到可训练数据</a></li><li class=""><a href="chapter5.html">第 5 章：业界实践拆解——以米哈游等成熟体系为例</a></li><li class=""><a href="chapter6.html">第 6 章：竞品 App 与互动大屏的数据采集与对比测试</a></li><li class=""><a href="chapter7.html">第 7 章：利用 gpt-realtime、Gemini 等 API 搭建采集与标注工具链</a></li><li class=""><a href="chapter8.html">第 8 章：项目管理、成本估算与落地建议</a></li><li class=""><a href="CLAUDE.html">Untitled</a></li></ul>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="3">第 3 章：视频与动捕采集：模特、场地与面部表情捕捉</h1>
+<h2 id="1">1. 开篇：构建数字人的“行为数据集”</h2>
+<p>在数字人模型的训练中，如果说 TTS（语音合成）提供了声音，LLM（大语言模型）提供了大脑，那么 SFT（有监督微调）和 DPO（偏好对齐）阶段的视频与动捕数据，就是为了解决<strong>“说话时该怎么动”</strong>以及<strong>“如何动得像人”</strong>的问题。</p>
+<p>很多团队在早期只关注语音，导致生成的数字人即使声音完美，也依然像个“只会张嘴的木偶”。本章旨在建立一套<strong>工业级的视觉数据采集管线</strong>，涵盖从“找谁拍”到“怎么拍”的全链路细节。</p>
+<h3 id="_1">本章核心目标</h3>
+<ul>
+<li><strong>资源获取</strong>：何以高性价比在高校和专业圈层找到适配的模特与动捕演员。</li>
+<li><strong>设备选型</strong>：从入门级到专业级的摄像机、动捕设备、面捕方案配置清单。</li>
+<li><strong>执行标准</strong>：建立一套防止返工的现场录制 SOP（标准作业程序）。</li>
+</ul>
+<hr />
+<h2 id="2">2. 寻找“皮囊”与“灵魂”：模特与演员招募实战</h2>
+<p>采集 SFT 数据不同于拍摄广告。广告需要“美”，SFT 数据需要“准”和“稳”。我们需要的是能长时间保持人设、配合度高、且具有良好肢体控制力的人员。</p>
+<h3 id="21">2.1 目标人群精准画像</h3>
+<p>对于大多数中型项目，<strong>中国高校艺术类专业学生</strong>是性价比最高的选择，但不同专业的学生适用于不同的数据类型：</p>
+<p>| 目标群体 | 适用数据类型 | 优势 (Pros) | 劣势 (Cons) | 招募建议 |</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">目标群体</th>
+<th style="text-align: left;">适用数据类型</th>
+<th style="text-align: left;">优势 (Pros)</th>
+<th style="text-align: left;">劣势 (Cons)</th>
+<th style="text-align: left;">招募建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>表演系学生</strong></td>
+<td style="text-align: left;"><strong>对话交互、情绪表达</strong></td>
+<td style="text-align: left;">受过“声台形表”训练，擅长无实物表演，微表情控制极佳。</td>
+<td style="text-align: left;">档期较紧，平时排练多。</td>
+<td style="text-align: left;">重点考察眼神戏和台词功底。</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>播音主持系</strong></td>
+<td style="text-align: left;"><strong>口播、新闻、讲解员</strong></td>
+<td style="text-align: left;">镜头感极好，站姿端正，普通话标准（可同时采语音）。</td>
+<td style="text-align: left;">肢体动作可能较为模式化（主播腔），不够生活化。</td>
+<td style="text-align: left;">适合做“虚拟客服/主播”类项目。</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>舞蹈系学生</strong></td>
+<td style="text-align: left;"><strong>全身动作、大范围移动</strong></td>
+<td style="text-align: left;">肢体协调性满分，耐力好，动作流畅无抖动。</td>
+<td style="text-align: left;">面部表情可能不够细腻，台词能力弱。</td>
+<td style="text-align: left;">仅用于采集身体动捕数据（Body only）。</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>平面模特/Coser</strong></td>
+<td style="text-align: left;"><strong>静态外观、换装数据</strong></td>
+<td style="text-align: left;">外形条件优越，服装道具自备能力强。</td>
+<td style="text-align: left;"><strong>动起来容易崩</strong>，缺乏连续表演能力。</td>
+<td style="text-align: left;">需严格进行视频试镜。</td>
+</tr>
+</tbody>
+</table>
+<h3 id="22">2.2 招募渠道与实操流程</h3>
+<h4 id="a">A. 渠道铺设</h4>
+<ol>
+<li><strong>“校园猎头”策略</strong>：不要只在表白墙发帖。找到该校艺术学院的学生会<strong>文娱部部长</strong>或<strong>话剧社社长</strong>，支付一笔小的“中介费”或请喝下茶，让他们代为在内部群发布通告。这种方式信任度高，筛选效率极高。</li>
+<li><strong>专业通告群</strong>：每个城市都有摄影师和模特的微信通告群（关键词：城市+约拍/通告）。</li>
+<li><strong>小红书定向搜索</strong>：搜索“北京/上海/杭州 + 约拍/互免/模特”，直接私信作品好的素人。</li>
+</ol>
+<h4 id="b">B. 招募文案模板（参考）</h4>
+<blockquote>
+<p><strong>【数字人动捕演员招募】（有偿）</strong>
+<strong>项目</strong>：某科技公司 AI 虚拟人模型训练数据采集
+<strong>对象</strong>：表演/播音/舞蹈专业在校生（男女不限）
+<strong>内容</strong>：室内绿幕拍摄，佩戴动捕设备，进行日常对话、演讲及情绪表演。无不良内容，正规科技项目。
+<strong>要求</strong>：五官端正，无整容痕迹（面捕需要），<strong>耐力好</strong>（需连续站立拍摄），配合度高。
+<strong>时间</strong>：X月X日，预计 4-6 小时。
+<strong>报酬</strong>：XXX 元/天（或 /小时），现结。
+<strong>报名</strong>：发送模卡（Comcard）及一段 30 秒无美颜自我介绍频至 [联系方式]。</p>
+</blockquote>
+<h3 id="23">2.3 核心：肖像权与数据授权书</h3>
+<p><strong>警惕</strong>：普通的模待合同只包含“展示权”，通常不包含“AI 训练权”和“生成权”。
+在签署合同（Model Release Form）时，必须<strong>显式</strong>包含以下条款：</p>
+<ol>
+<li><strong>训练授权</strong>：同意将采集的肖像、声音、动作数据用于机器学习、深度学习模型的训练。</li>
+<li><strong>生成授权</strong>：同意被授权方使用训练出的模型生成新的、原本不存在的视频或图像内容。</li>
+<li><strong>不可撤销性</strong>：鉴于模型训练的不可逆性，授权在模型生命周期内不可撤销。</li>
+</ol>
+<hr />
+<h2 id="3_1">3. 视频采集系统：设备与参数标准</h2>
+<p>即使你主要做 3D 动捕，高质量的参考视频（Reference Video）也是清洗数据的核心依据；如果你做 2D 真人数字人，视频质量更是直接决定模型上限。</p>
+<h3 id="31">3.1 摄像机与镜头选型</h3>
+<ul>
+<li><strong>分辨率</strong>：4K (3840x2160) 是标配。即使训练只需 512x512，4K 素材能让你在后期随意裁切特写而不糊。</li>
+<li><strong>帧率 (FPS)</strong>：<ul>
+<li><strong>60 FPS（强烈推荐）</strong>：对于捕捉微表情和快速手势至关重要。30 FPS 会产生运动模糊，导致 AI 提取的关键点飘移。</li>
+</ul>
+</li>
+<li><strong>镜头焦段 (Focal Length)</strong>：<ul>
+<li><strong>推荐 50mm - 85mm</strong>：这是标准人像焦段。</li>
+<li><strong>避坑</strong>：千万不要用广角（如 24mm 甚至手机的主摄广角）近距离拍摄人脸，这会造成透视畸变（大鼻子、脸变形），导致训练出的 3D 模型面部结构错误。</li>
+</ul>
+</li>
+<li><strong>快门速度</strong>：遵循“180 度快门角原则”。如果拍 60fps，快门设为 <strong>1/120 秒</strong>。这能保证运动模糊最自然（既不拖影也不像定格动画）。</li>
+</ul>
+<h3 id="32">3.2 灯光布置（进阶版）</h3>
+<p>目标是：<strong>无死角、低阴影、轮廓清晰</strong>。</p>
+<div class="codehilite"><pre><span></span><code>       [ 绿幕 / 纯色背景 ] (距离模特 &gt; 1.5米)
+      -----------------------
+      (背景灯)         (背景灯)
+      [打亮背景]       [打亮背景]
+
+           (轮廓光/发光 Back Light)
+           [高位, 勾勒头发肩膀]
+                  |
+                [模特]
+               /      \
+              /        \
+    (柔光箱 Fill)      (柔光箱 Key)
+    [辅光, 50%亮]      [主光, 100%亮]
+       [左前]             [右前]
+             \           /
+              \         /
+               [ 摄像机 ] (眼平视角)
+</code></pre></div>
+
+<ul>
+<li><strong>Rule-of-Thumb</strong>：如果你使用绿幕，<strong>必须</strong>单独给绿幕打光，确保绿幕亮度均匀，没有暗角。模特离绿幕越远越好（防止绿色反光溢出到皮肤上）。</li>
+</ul>
+<hr />
+<h2 id="4-body-mocap">4. 动作捕捉（Body Mocap）：从入门到进阶</h2>
+<h3 id="41">4.1 技术路线：惯性动捕是首选</h3>
+<p>对于 SFT 数据采集，<strong>惯性动捕 (Inertial Mocap)</strong> 是性价比与效率的最佳平衡。</p>
+<ul>
+<li><strong>光学动捕 (OptiTrack/Vicon)</strong>：精度极高，但需要专业影棚、几十个摄像头、繁琐的遮光处理。太贵太慢。</li>
+<li><strong>惯性动捕 (Rokoko/Xsens/Noitom)</strong>：穿一套带传感器的衣服，无需外部摄像头。<ul>
+<li><strong>优点</strong>：在普通办公室录制，不受遮挡影响。</li>
+<li><strong>缺点</strong>：存在漂移（Drift），绝对位置不准（比如走一圈回不到原点）。</li>
+</ul>
+</li>
+</ul>
+<h3 id="42-checklist">4.2 动捕录制 CheckList</h3>
+<ol>
+<li><strong>磁场排查</strong>：惯性设备依赖地磁校准。录制前使用手机指南针或专用 App 扫描场地，避开地下的强电线缆、大型铁柜。</li>
+<li><strong>紧身衣穿着</strong>：动捕服必须像“第二层皮肤”。如果传感器绑带松动，采集到的就是“衣服的晃动”而非“人的骨骼运动”。</li>
+<li><strong>T-Pose / A-Pose 归零</strong>：<ul>
+<li><strong>每段录制前必须录 5 秒 T-Pose</strong>。</li>
+<li>这是将动捕数据重定向（Retarget）到任何 3D 模型的基础。如果没有这个基准，数据将无法复用。</li>
+</ul>
+</li>
+<li><strong>防滑处理</strong>：模特如果不穿鞋（穿袜子），或者鞋底太滑，会导致数据中出现严重的“滑步”。建议穿橡胶底运动鞋。</li>
+</ol>
+<hr />
+<h2 id="5-face-capture">5. 面部表情捕捉 (Face Capture)：灵魂所在</h2>
+<p>SFT 模型好不好的关键在于：<strong>口型准不准表情僵不僵</strong>。</p>
+<h3 id="51-iphone">5.1 硬件方案：iPhone 是王者</h3>
+<p>目前 90% 的中低成本数字人项目使用 <strong>iPhone (X 以上机型)</strong> 作为面捕设备。</p>
+<ul>
+<li><strong>原理</strong>：利用前置 TrueDepth 相机（结构光）获取深度信息。</li>
+<li><strong>软件</strong>：Live Link Face (Unreal 官方免费), Faceware, Arkithome。</li>
+<li><strong>佩戴方式</strong>：<strong>头戴式支架 (HMC - Head Mounted Camera)</strong>。<ul>
+<li><strong>为什么不能放桌上？</strong> 如果手机放桌上，模特头一动，面部角度就变了，数据会失真。HMC 能保证手机永远正对人脸。</li>
+<li><strong>选购</strong>：淘宝搜索“面捕头盔”，价格 500-2000 元不等。要买带配重块的，否则模特脖子会前倾。</li>
+</ul>
+</li>
+</ul>
+<h3 id="52-arkit-52-blendshapes">5.2 采集指标：ARKit 52 Blendshapes</h3>
+<p>确保你的软件能导出符合 <strong>ARKit 标准的 52 个系数</strong>（如 <code>eyeBlink_L</code>, <code>jawOpen</code> 等）。这是目前各大模型通用的“语言”。</p>
+<h3 id="53-sftdpo">5.3 采集内容设计（SFT/DPO 专用）</h3>
+<p>除了念台词，你需要专门采集以下“非语言”数据：</p>
+<ol>
+<li><strong>Idling（待机状态）</strong>：让模特保持听讲状态 1 分钟，记录自然的眨眼、微弱的头部晃动、呼吸起伏。这是避免数字人“死机感”的关键。</li>
+<li><strong>Micro-expressions（微表情）</strong>：<ul>
+<li><strong>思考</strong>：眼球向左上/右上转动，轻微皱眉。</li>
+<li><strong>疑惑</strong>：歪头，眯眼。</li>
+<li><strong>惊喜</strong>：眉毛上挑，瞳孔放大（虽然拍不到瞳孔，但眼睑会张开）。</li>
+</ul>
+</li>
+<li><strong>口型极限测试</strong>：快速念绕口令，测试捕捉设备在极端语速下的丢帧情况。</li>
+</ol>
+<hr />
+<h2 id="6">6. 现场执行与多模态同步</h2>
+<p>最痛苦的环节不是录制，而是后期发现音画不同步。</p>
+<h3 id="61-clapping">6.1 “打板”是铁律 (Clapping)</h3>
+<p>不要迷信电子设备的自动同步。<strong>物理打板</strong>是最可靠的保底手段。</p>
+<ul>
+<li><strong>动作</strong>：在录制开始（Start）和结束（Cut）前，模特要在脸旁用力拍一次手。</li>
+<li><strong>作用</strong>：<ul>
+<li><strong>音频</strong>：波形图上有一个明显的尖峰。</li>
+<li><strong>视频</strong>：画面中双手接触的一帧。</li>
+<li><strong>动捕</strong>：骨骼数据中双手重合的一帧。</li>
+<li><strong>面捕</strong>：如果面捕带录音，也有波形尖峰。</li>
+<li><strong>后期</strong>：将所有素材的这一时刻对齐即可。</li>
+</ul>
+</li>
+</ul>
+<h3 id="62">6.2 导演/场控的职责</h3>
+<p>现场必须有一位“导演”（哪怕是你自己兼任），负责：</p>
+<ol>
+<li><strong>情绪引导</strong>：SFT 数据往往很枯燥，模特读到第 100 句时会变成莫得感情的读稿机器。导演需要每隔 10 分钟打断一次，聊聊天，激活模特的状体。</li>
+<li><strong>实时监看</strong>：<ul>
+<li>看动捕画面：有没有骨骼扭曲？（如手穿模进了肚子里）。</li>
+<li>看面捕画面：信号是否断连？手机电量是否足够？</li>
+<li>听声音：有没有衣服摩擦麦克风的杂音？</li>
+</ul>
+</li>
+</ol>
+<hr />
+<h2 id="7-6">7. 竞品互动数据采集（针对第 6 章预热）</h2>
+<p>如果你需要采集手机 App 或大屏上的数字人表现（如竞品分析）：</p>
+<ul>
+<li><strong>采集卡录制</strong>：不要用手机拍手机屏幕（会有摩尔纹）。使用 HDMI 采集卡（如 Elgato）连手机/电脑，内录无损画面。</li>
+<li><strong>高帧率录屏</strong>：确保录制帧率 &gt;= 60fps，以便逐帧分析竞品的口型延迟和动作衔接逻辑。</li>
+</ul>
+<hr />
+<h2 id="8">8. 本章小结</h2>
+<ol>
+<li><strong>找人</strong>：首选高校表演系（要表情）和舞蹈系（要动作）；合同必须签“AI 训练授权”。</li>
+<li><strong>视觉</strong>：4K 60FPS 是基准；50mm+ 焦段防畸变；绿幕布光要独立均匀。</li>
+<li><strong>动捕</strong>：惯性动捕适合量产；<strong>磁场干扰</strong>和<strong>滑步</strong>是最大敌人；必须录 T-Pose。</li>
+<li><strong>面捕</strong>：iPhone + 头戴支架 (HMC) 是行业标准解法；数据需对齐 ARKit 52 BS。</li>
+<li><strong>同步</strong>：<strong>首尾打板</strong>，这一个动作能拯救后期人员的命。</li>
+</ol>
+<hr />
+<h2 id="9">9. 练习题</h2>
+<h3 id="_2">基础题</h3>
+<ol>
+<li><strong>设备清单</strong>：你有 5 万元预算，需要搭建一套包含“视频+面捕+动捕”的最小可行采集系统。请列出核心设备选型（不含电脑）。<ul>
+<li><em>提示：重点考虑 iPhone、二手惯性动捕、中端单反。</em></li>
+</ul>
+</li>
+<li><strong>布光排错</strong>：拍摄回放现模特边缘有一圈绿色的光晕，且抠图总是扣不干净。请列出 2 个可能的原因及解决方案。<ul>
+<li><em>提示：距离、背光颜色。</em></li>
+</ul>
+</li>
+<li><strong>术语解释</strong>：在动捕中，什么是 "Drift"（漂移）？为什么录制时间越长它越严重？</li>
+</ol>
+<h3 id="_3">挑战题</h3>
+<ol start="4">
+<li><strong>脚本设计</strong>：为 DPO（偏好对齐）设计一组采集脚本。目标是区分“像机器人的回答”和“像真人的回答”。请设计一段具体的表演指令，要求模特分别用两种状态演绎同一句台词：“好的，我这就为您查询账户余额。”<ul>
+<li><em>提示：关注眼神聚焦、头部微动、呼吸感、语调起伏。</em></li>
+</ul>
+</li>
+<li><strong>同步灾难救援</strong>：录制结束后发现忘记打板了，且没有时间码。视频是 60fps，音频是 48kHz。你会尝试通过哪些画面或声音特征来进行人工对齐？<ul>
+<li><em>提示：爆破音（P/B）、眨眼瞬间、脚落地瞬间。</em></li>
+</ul>
+</li>
+</ol>
+<details>
+<summary>点击查看提示与简要答案</summary>
+<p><strong>基础题答思路：</strong></p>
+<ol>
+<li><strong>预算分配</strong>：iPhone 12/13 (3k) + 头盔 (1k) + 索尼 A6400/ZV-E10 套机 (6k) + 国产惯性动捕（如诺亦腾 Perception Neuron 3 或 Rokoko Smartsuit 二手，约 2.5w-3w) + 灯光三件套 (2k) + 绿幕架子 (500) = 约 4w 出头。</li>
+<li><strong>原因</strong>：(1) 模特离绿幕太近，反光溢出；(2) 没有打背光（轮廓光）或背光强度不够，无法抵消绿色漫反射。<strong>解决</strong>：人往前挪；加一盏洋红色（Magenta）背光。</li>
+<li><strong>Drift</strong>：惯性传感器依靠加速度计和陀螺仪推算位置，误差会随时间积分累积。就像蒙眼走路，走得越久偏离越远。</li>
+</ol>
+<p><strong>挑战题答案思路：</strong></p>
+<ol start="4">
+<li>
+<p><strong>负样本（机器）</strong>：眼神直视镜头不动，头颈僵硬，语速匀速，说完立即闭嘴回复静止。
+    <strong>正样本（真人）</strong>：先有一个“收到”的点头动作，眼神可以稍微看一眼屏幕再看镜头（模拟查询动作），说完后保持微笑待机状态，不要立刻切断表情。</p>
+</li>
+<li>
+<p><strong>对齐特征</strong>：</p>
+<ul>
+<li><strong>爆破音</strong>：找台词中发“P”、“B”音的时刻，波形有爆发，画面双唇紧闭后突然张开。</li>
+<li><strong>落地音</strong>：如果模特有跺脚或走路，找脚底接触地面的画面帧与音频的低频撞击声对齐。</li>
+</ul>
+</li>
+</ol>
+</details>
+<hr />
+<h2 id="10-gotchas">10. 常见陷阱与错误 (Gotchas)</h2>
+<ul>
+<li><strong>Gotcha 1：不同品牌的帧率陷阱</strong><ul>
+<li>索尼相机显示的 60fps 往往是 59.94fps，而 iPhone 录制的可能是 60.00fps 或者是可变帧率（VFR）。</li>
+<li><strong>后果</strong>：录制 10 分钟后，音画差了十几帧。</li>
+<li><strong>解决</strong>：使用 Handbrake 等工具将所有视频素材<strong>转码为恒定帧率 (CFR)</strong> 再进行标注。</li>
+</ul>
+</li>
+<li><strong>Gotcha 2：不仅要拍“说话”，还要拍“聆听”</strong><ul>
+<li>很多团队只采集模特说话。结果数字人在用户说话时（User input 阶段），处于静止画面或循环播放一段僵硬的动画。</li>
+<li><strong>解决</strong>：专门采集“聆听组”数据：点头、疑惑、微笑、身体前倾倾听等。</li>
+</ul>
+</li>
+<li><strong>Gotcha 3：眼镜的反光</strong><ul>
+<li><strong>现象</strong>：模特戴眼镜，面捕设备（iPhone）的红外光或影棚灯光在镜片上反光，挡住眼睛。</li>
+<li><strong>解决</strong>：让模特佩戴隐形眼镜。如果必须戴框架镜，必须使用<strong>无镜片镜框</strong>或者专业的防反光镜片，并调整灯光角度（调高灯位）。</li>
+</ul>
+</li>
+</ul>
+<p><a href="chapter4.html">下一章：标注、清洗与质检</a></p>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter2.html" class="nav-link prev">← 第 2 章：语音采集与录制准备：录音棚、调音师、声优与设备选型</a><a href="chapter4.html" class="nav-link next">第 4 章：标注、清洗与质检——从原始素材到可训练数据 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>
